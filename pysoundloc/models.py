@@ -50,9 +50,20 @@ def _grid_ssl(grid_func, mic_signals, mic_coords, room_dims, sr, n_grid_points,
     
     batch_size, n_mics, _ = mic_signals.shape 
     
-    grid_sum = lib.zeros((batch_size, n_grid_points, n_grid_points))
-    if return_grid_pairs:
-        grids = lib.zeros((batch_size, n_mics, n_mics, n_grid_points, n_grid_points)) # One grid per microphone pair
+    if lib is torch:
+        grid_sum = lib.zeros(
+            (batch_size, n_grid_points, n_grid_points),
+            device=mic_signals.device,
+        )
+        if return_grid_pairs:
+            grids = lib.zeros(
+                (batch_size, n_mics, n_mics, n_grid_points, n_grid_points),
+                device=mic_signals.device,
+            )
+    else:
+        grid_sum = lib.zeros((batch_size, n_grid_points, n_grid_points))
+        if return_grid_pairs:
+            grids = lib.zeros((batch_size, n_mics, n_mics, n_grid_points, n_grid_points))
 
     # 1. Compute grids for all microphone pairs
     for i in range(n_mics):

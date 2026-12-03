@@ -122,6 +122,7 @@ def grid_argmin(grids, grid_dims):
        'grid_dims' is a batch of tuples representing the length and width of the grid. 
     """
     is_tensor = isinstance(grids, torch.Tensor)
+    device = grids.device if is_tensor else None
     if is_tensor: # Convert to numpy
         grids = grids.detach().cpu().numpy()
         grid_dims = grid_dims.detach().cpu().numpy()
@@ -143,7 +144,7 @@ def grid_argmin(grids, grid_dims):
         estimated_locations.append(estimated_location)
 
     if is_tensor:
-        estimated_locations = torch.Tensor(estimated_locations)
+        estimated_locations = torch.tensor(estimated_locations, device=device)
     else:
         estimated_locations = np.array(estimated_locations)
          

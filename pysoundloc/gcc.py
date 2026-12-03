@@ -60,9 +60,9 @@ def _gcc_phat_torch_batch(x1, x2, sr, use_pow2_fft=False, abs=True,
     if abs:
         cc = torch.abs(cc)
 
-    indxs = torch.zeros(cc.shape[1])
-    indxs[0:max_delay] = - torch.arange(max_delay, 0, -1)
-    indxs[max_delay:] = torch.arange(0, max_delay + 1)
+    indxs = torch.zeros(cc.shape[1], device=cc.device)
+    indxs[0:max_delay] = - torch.arange(max_delay, 0, -1, device=cc.device)
+    indxs[max_delay:] = torch.arange(0, max_delay + 1, device=cc.device)
     indxs = indxs/sr
 
     return cc, indxs
@@ -151,15 +151,15 @@ class Gcc(CrossSpectra):
         if self.abs:
             cc_time = cc_time.abs()
         
-        cc_delays = get_correlation_delays(n, self.sr)
+        cc_delays = get_correlation_delays(n, self.sr, device=x.device)
         
         return cc_time, cc_delays
 
 
-def get_correlation_delays(n, sr):
-    delays = torch.zeros(n)
+def get_correlation_delays(n, sr, device=None):
+    delays = torch.zeros(n, device=device)
     max_delay = n // 2
-    delays[0:max_delay] = - torch.arange(max_delay, 0, -1)
-    delays[max_delay:] = torch.arange(0, max_delay)
+    delays[0:max_delay] = - torch.arange(max_delay, 0, -1, device=device)
+    delays[max_delay:] = torch.arange(0, max_delay, device=device)
     delays = delays/sr
     return delays
