@@ -29,6 +29,29 @@ def temporal_cross_correlation(x1, x2, sr):
     return cc, lag_indexes/sr
 
 
+GCC_DFT_MODES = ("full", "framed")
+
+
+def gcc_phat_pairs(x1, x2, sr, abs=False, dft="full", n_dft=1024, hop_size=512):
+    """GCC-PHAT for a batch of signal pairs, with a selectable DFT.
+
+    dft="full":   one DFT over the whole signal (gcc_phat_batch). What the released
+                  gnn_ssl GCC features and TDOA use (experiment tag dftfull).
+    dft="framed": Hann frames of n_dft samples with hop hop_size, PHAT per frame,
+                  cross-spectra averaged over frames (Gcc, mode="stft"); n_dft lags.
+                  The paper's "DFT of 1,024 samples" (experiment tag dft1024framed).
+
+    Returns (cc, delays in seconds), both with the zero lag at index len // 2.
+    """
+    if dft == "full":
+        return gcc_phat_batch(x1, x2, sr, abs=abs)
+    if dft == "framed":
+        if not isinstance(x1, torch.Tensor):
+            raise ValueError("Framed GCC-PHAT is only implemented for torch tensors")
+        return Gcc(sr, abs=abs, mode="stft", n_dft=n_dft, hop_size=hop_size)(x1, x2)
+    raise ValueError(f"Unknown GCC DFT mode {dft!r}; expected one of {GCC_DFT_MODES}")
+
+
 # TODO: Deprecate this version
 def gcc_phat_batch(x1, x2, sr, abs=False):
     if isinstance(x1, np.ndarray):

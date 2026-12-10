@@ -26,13 +26,15 @@ def srp_phat(mic_signals, mic_coords, room_dims, sr, n_grid_points,
 
 
 def tdoa_least_squares_ssl(mic_signals, mic_coords, room_dims, sr, n_grid_points,
-                           return_per_mic=False, return_grid_pairs=False):
+                           return_per_mic=False, return_grid_pairs=False,
+                           gcc_dft="full", gcc_n_dft=1024, gcc_hop_size=512):
 
     estimated_locations, grid_sum = _grid_ssl(compute_tdoa_grids,
         mic_signals, mic_coords, room_dims, sr, n_grid_points,
         return_per_mic=return_per_mic, return_grid_pairs=return_grid_pairs,
-        grid_type="error"
-    )    
+        grid_type="error",
+        gcc_dft=gcc_dft, gcc_n_dft=gcc_n_dft, gcc_hop_size=gcc_hop_size
+    )
 
     return estimated_locations, grid_sum
 

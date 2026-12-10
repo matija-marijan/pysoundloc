@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from .gcc import gcc_phat_batch
+from .gcc import gcc_phat_pairs
 from .utils.math import SPEED_OF_SOUND, compute_distance_grids
 
 
@@ -26,7 +26,9 @@ def compute_theoretical_tdoa_grids(mic_0_coords, mic_1_coords,
 
 def compute_tdoa_grids(mic_0_signals, mic_1_signals, sr,
                        mic_0_coords, mic_1_coords,
-                       room_dims, n_grid_points=25):
+                       room_dims, n_grid_points=25,
+                       gcc_dft="full", gcc_n_dft=1024, gcc_hop_size=512):
+    # gcc_*: GCC-PHAT DFT mode, see gcc.gcc_phat_pairs (default = full signal, as released)
     if isinstance(mic_0_signals, torch.Tensor):
         lib = torch
         argmax = lambda x: torch.argmax(x, dim=1)
@@ -45,7 +47,9 @@ def compute_tdoa_grids(mic_0_signals, mic_1_signals, sr,
         n_grid_points,
     )
 
-    cc_vectors, indxs = gcc_phat_batch(mic_0_signals, mic_1_signals, sr)
+    cc_vectors, indxs = gcc_phat_pairs(mic_0_signals, mic_1_signals, sr,
+                                       dft=gcc_dft, n_dft=gcc_n_dft,
+                                       hop_size=gcc_hop_size)
     tdoa_indxs = argmax(lib.abs(cc_vectors))
     tdoas = lib.stack([indxs[tdoa_indx] for tdoa_indx in tdoa_indxs])
 
