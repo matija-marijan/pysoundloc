@@ -9,7 +9,7 @@ import torch
 from math import ceil, log2
 from scipy.signal import correlate, correlation_lags
 
-from .stft import CrossSpectra
+from .stft import CrossSpectra, EPS
 
 EPS = 1e-7
 
@@ -38,7 +38,8 @@ def gcc_phat_pairs(x1, x2, sr, abs=False, dft="full", n_dft=1024, hop_size=512):
     dft="full":   one DFT over the whole signal (gcc_phat_batch). What the released
                   gnn_ssl GCC features and TDOA use (experiment tag dftfull).
     dft="framed": Hann frames of n_dft samples with hop hop_size, PHAT per frame,
-                  cross-spectra averaged over frames (Gcc, mode="stft"); n_dft lags.
+                  cross-spectra averaged over frames; n_dft lags. Same output as
+                  Gcc(mode="stft"), see _gcc_phat_framed.
                   The paper's "DFT of 1,024 samples" (experiment tag dft1024framed).
 
     Returns (cc, delays in seconds), both with the zero lag at index len // 2.
@@ -48,8 +49,35 @@ def gcc_phat_pairs(x1, x2, sr, abs=False, dft="full", n_dft=1024, hop_size=512):
     if dft == "framed":
         if not isinstance(x1, torch.Tensor):
             raise ValueError("Framed GCC-PHAT is only implemented for torch tensors")
-        return Gcc(sr, abs=abs, mode="stft", n_dft=n_dft, hop_size=hop_size)(x1, x2)
+        return _gcc_phat_framed(x1, x2, sr, abs=abs, n_dft=n_dft, hop_size=hop_size)
     raise ValueError(f"Unknown GCC DFT mode {dft!r}; expected one of {GCC_DFT_MODES}")
+
+
+def _gcc_phat_framed(x1, x2, sr, abs=False, n_dft=1024, hop_size=512):
+    """Framed GCC-PHAT of x1 and x2 (batch_size, n_samples), computing only the
+    x1-x2 cross-spectrum. Gcc(mode="stft") builds the full 2x2 cross-spectral
+    matrix (CrossSpectra) and keeps element [0, 1]; the output is identical
+    (tests/test_gcc_framed.py), at about a third of the cost.
+    """
+    window = torch.hann_window(n_dft, device=x1.device)
+
+    def stft(x):
+        # (batch_size, n_freqs, n_frames); same settings as StftArray
+        return torch.stft(x, n_dft, hop_length=hop_size, win_length=n_dft,
+                          window=window, onesided=True, return_complex=True)
+
+    X1, X2 = stft(x1), stft(x2)
+    cc_freq = X1*X2.conj()
+    cc_freq /= X1.abs()*X2.abs() + EPS  # PHAT, as CrossSpectra(phase_transform=True)
+    cc_freq = cc_freq.mean(dim=2)  # Average across frames
+
+    cc_time = torch.fft.irfft(cc_freq, n=n_dft)
+    max_delay = n_dft // 2
+    cc_time = torch.cat((cc_time[:, -max_delay:], cc_time[:, :max_delay]), dim=1)
+    if abs:
+        cc_time = cc_time.abs()
+
+    return cc_time, get_correlation_delays(n_dft, sr, device=x1.device)
 
 
 # TODO: Deprecate this version
